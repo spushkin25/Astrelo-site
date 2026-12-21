@@ -2,7 +2,7 @@
 var CONFIG = {
   brand: "Astrelo",
   founder: "Stepan Pushkin",
-  founderPhoto: "stepan.webp",          // file in /assets
+  founderPhoto: "",                     // file in /assets, shown only in the booking sections; "" shows no photo
   email: "hello@astrelo.co.uk",
   phone: "",                             // add a business number when you have one; "" hides it
   company: "Stepan Pushkin trading as Astrelo",
@@ -18,6 +18,25 @@ var CONFIG = {
   // Business types for the strip under the hero. Later: replace with real clients once they agree to be named.
   sectors: ["Premium restaurants", "Private clinics", "Pilates and boutique fitness", "Dog groomers", "Interior designers", "Estate and lettings agents", "Barbers and salons", "Aesthetics clinics", "Dental practices", "Luxury retail", "Wedding venues", "Personal trainers", "Cafés and bakeries", "Boutique hotels", "Architects", "Garden designers", "Florists", "Physiotherapists", "Tutors and music schools", "New openings"],
   pricingNote: "For Solo businesses, the chat assistant and phone agent are offered together or alongside another service. Prices exclude VAT. Monthly services have a 3-month minimum term, then continue month to month. The price in your written proposal is fixed for the scope it describes.",
+  // Research figures on the home page. Only figures with a named source and date; never Astrelo results.
+  stats: [
+    { pct: 51, service: "visibility", text: "of UK adults use AI search tools to look for products, services and advice.", source: "Which?, September 2025, UK adults", url: "https://www.which.co.uk/policy-and-insight/article/consumer-use-and-attitudes-towards-ai-search-tools-aTnr81n3FOQl" },
+    { pct: 45, service: "visibility", text: "of consumers now use AI tools for local business recommendations, up from 6% a year earlier.", source: "BrightLocal, 2026, mainly US consumers", url: "https://www.brightlocal.com/?p=132601" },
+    { pct: 78, service: "phone", text: "of consumers have given up on a business after a call went unanswered.", source: "CallRail, September 2025, 1,000 US consumers", url: "https://www.callrail.com/blog/missed-calls-cost-businesses-more-than-ever" },
+    { pct: 79, service: "websites", text: "of people in Britain say a well-designed website makes a business more credible than a social media page alone.", source: "Squarespace with YouGov, 2022, UK adults", url: "https://fashionunited.uk/news/business/consumers-trust-brand-websites-over-social-media/2022062163716" }
+  ],
+  // "A week of calls" illustration on the home page. Fictional, labelled as such on the page.
+  week: { days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], open: [[9, 18], [9, 18], [9, 18], [9, 18], [9, 18], [9, 17], null], perDay: [9, 8, 9, 10, 11, 9, 6] },
+  // Missed-calls estimate on the home page. The miss rates are stated assumptions, shown to the visitor.
+  // newShare: assumed share of missed callers who are new customers (1 in 4).
+  calc: {
+    calls: [20, 50, 100, 200],
+    busy: [["A receptionist or colleague", 5], ["Whoever is free at the time", 12], ["Usually nobody, until later", 25]],
+    closed: [["Someone still answers", 0], ["They go to voicemail", 8], ["Nobody answers them", 10]],
+    value: [50, 150, 500, 1500],
+    newShare: 25,
+    start: { calls: 1, busy: 1, closed: 1, value: 1 }
+  },
   // Services, in order. Prices are per size: Solo, Studio, Group.
   services: [
     { id: "phone", name: "AI Phone Agent", short: "Phone Agent", word: "Calls", file: "phone.html",
@@ -96,6 +115,8 @@ const CSSC = new WeakMap();
 const css = function(el, name){ let m = CSSC.get(el); if (!m) { m = {}; CSSC.set(el, m); } if (!(name in m)) { const cs = getComputedStyle(el); m[name] = name === "color" ? cs.color : cs.getPropertyValue(name).trim(); } return m[name]; };
 const colour = function(el, id){ return css(el, "--" + id); };
 const from = function(s){ const v = s.month ? s.month[0] : s.setup[0]; return (/^from/.test(v) ? v.replace("from", "From") : "From " + v) + (s.month ? " a month" : ""); };
+// A price: a small "From" above, a raised £ and the figure. Plain text face, so it stays clean.
+const money = function(v){ const m = String(v).match(/^(from\s+)?(£)?(.*)$/i); return (m[1] ? '<span class="fr">From</span>' : "") + '<span class="v">' + (m[2] ? '<span class="cur">£</span>' : "") + esc(m[3]) + "</span>"; };
 const svcDot = function(s){ return "--sc:var(--" + s.id + ")"; };
 const PAGE = B.dataset.page, SID = B.dataset.service;
 if (SID) { const st = document.createElement("style"); st.textContent = "body,[data-tone]{--c:var(--" + SID + ")}"; document.head.appendChild(st); }
@@ -335,6 +356,133 @@ if (rise) {
 const sl = $("svc-list");
 if (sl) sl.innerHTML = C.services.map(function(s){ return '<li><a href="' + link(s) + '" style="' + svcDot(s) + '"><span class="d"></span><h3>' + esc(s.name) + "</h3><p>" + esc(s.line) + '</p><span class="pr">' + esc(from(s)) + "<small>" + (s.month ? "plus setup" : "one-off project") + "</small></span></a></li>"; }).join("");
 
+// ---------- Home: research figures, each drawn as 100 dots ----------
+const statsEl = $("stats");
+if (statsEl) {
+  statsEl.innerHTML = C.stats.map(function(s, i){
+    return '<div class="st" style="--sc:var(--' + s.service + ')" data-i="' + i + '"><div class="dgrid" role="img" aria-label="' + s.pct + ' of 100 dots filled">' + "<i></i>".repeat(100) + '</div><div><p class="dn"><span class="dm v">' + (RM ? s.pct : 0) + '</span><span class="pc">%</span></p><h3>' + esc(s.text) + '</h3><p class="src">Source: <a href="' + esc(s.url) + '">' + esc(s.source) + "</a></p></div></div>";
+  }).join("");
+  const fill = function(el){
+    const s = C.stats[+el.dataset.i], dots = el.querySelectorAll(".dgrid i"), v = el.querySelector(".v");
+    el.classList.add("lit");
+    if (RM) { for (let k = 0; k < s.pct; k++) dots[k].classList.add("on"); return; }
+    const t0 = performance.now();
+    const step = function(now){
+      const p = Math.min(1, (now - t0) / 1400), n = Math.round(s.pct * (1 - Math.pow(1 - p, 3)));
+      v.textContent = n; for (let k = 0; k < n; k++) dots[k].classList.add("on");
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const statObs = new IntersectionObserver(function(es){ es.forEach(function(en){ if (en.isIntersecting) { fill(en.target); statObs.unobserve(en.target); } }); }, { threshold: 0.4 });
+  $$(".st", statsEl).forEach(function(el){ statObs.observe(el); });
+}
+
+// ---------- Home: one week of calls and messages, without and with Astrelo (illustration) ----------
+const wk = $("wk");
+if (wk) {
+  const W = C.week; let seed = 7;
+  const rnd = function(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const ev = [];
+  W.days.forEach(function(d, di){
+    const o = W.open[di];
+    for (let k = 0; k < W.perDay[di]; k++) {
+      const r = rnd(); let h;
+      if (o && r < 0.55) h = o[0] + rnd() * (o[1] - o[0]);
+      else if (r < 0.85) h = 17.5 + rnd() * 4.5;
+      else h = rnd() < 0.5 ? 6.5 + rnd() * 2.5 : 22 + rnd() * 1.5;
+      const open = !!o && h >= o[0] && h < o[1], call = rnd() < 0.62;
+      ev.push({ d: di, h: h, call: call, open: open, missed: !open || (call && rnd() < 0.3), y: (rnd() - 0.5) * 12 });
+    }
+  });
+  // the chart runs from 6am to midnight; pos() turns an hour into a share of that span
+  const cls = function(e){ return (e.call ? "kc" : "km") + (e.missed ? " kx" : ""); };
+  const ticks = [[6, "6am"], [12, "12pm"], [18, "6pm"], [24, "12am"]], pos = function(h){ return ((h - 6) / 18 * 100).toFixed(2) + "%"; };
+  wk.innerHTML = W.days.map(function(d, di){
+    const o = W.open[di];
+    return '<div class="wr"><span class="wd">' + d + '</span><div class="wt">' + (o ? '<span class="ob" style="--a:' + pos(o[0]) + ";--w:" + ((o[1] - o[0]) / 18 * 100).toFixed(2) + '%"></span>' : "") +
+      ev.map(function(e, k){ return e.d === di ? '<i data-k="' + k + '" class="' + cls(e) + '" style="--x:' + pos(e.h) + ";--j:" + e.y.toFixed(1) + 'px"></i>' : ""; }).join("") + "</div></div>";
+  }).join("") + '<div class="wr wx"><span class="wd"></span><div class="wt">' + ticks.map(function(t){ return '<span style="--x:' + pos(t[0]) + '">' + t[1] + "</span>"; }).join("") + "</div></div>" +
+    // phones: one tidy row per day, calls grouped into "while open" and "after closing", in time order
+    '<div class="wkm"><div class="mh"><span></span><span>While open</span><span>After closing</span></div>' + W.days.map(function(d, di){
+      const grp = function(open){ const g = ev.map(function(e, k){ return [e, k]; }).filter(function(x){ return x[0].d === di && x[0].open === open; }).sort(function(a, b){ return a[0].h - b[0].h; }); return g.map(function(x){ return '<i data-k="' + x[1] + '" class="' + cls(x[0]) + '"></i>'; }).join(""); };
+      return '<div class="mr"><span class="wd">' + d + "</span><span>" + (W.open[di] ? grp(true) : '<em>Closed</em>') + "</span><span>" + grp(false) + "</span></div>";
+    }).join("") + "</div>";
+  const total = ev.length, answered = ev.filter(function(e){ return !e.missed; }).length;
+  wk.setAttribute("aria-label", "Illustration of one week: " + total + " calls and messages. Without Astrelo, " + (total - answered) + " are missed, most of them outside opening hours. With Astrelo, all " + total + " are answered.");
+  const dots = $$("i[data-k]", wk), btns = $$("#wk-seg button"), cap = $("wk-cap"), missedN = total - answered;
+  let touched = false, raf = 0, timer = 0, mode = -1;
+  const count = function(n){ $("wk-n").textContent = n; $("wk-l").textContent = "of " + total + " answered"; };
+  const press = function(m){ btns.forEach(function(b){ b.setAttribute("aria-checked", +b.dataset.m === m); }); };
+  const without = function(flag){
+    cancelAnimationFrame(raf); mode = 0; press(0);
+    dots.forEach(function(d){ d.classList.remove("got"); });
+    count(answered); cap.textContent = missedN + " of them missed, most after closing time.";
+  };
+  const withA = function(dur){
+    cancelAnimationFrame(raf); mode = 1; press(1);
+    cap.textContent = "The same week, with Astrelo answering.";
+    if (RM || !dur) { dots.forEach(function(d){ d.classList.add("got"); }); count(total); cap.textContent = "Every call and message answered, day and night."; return; }
+    // the missed ones are answered one at a time, earliest in the day first
+    const order = dots.map(function(d){ return [d, ev[+d.dataset.k]]; }).filter(function(x){ return x[1].missed; }).sort(function(a, b){ return a[1].h - b[1].h || a[1].d - b[1].d; });
+    const t0 = performance.now();
+    const step = function(now){
+      const p = Math.min(1, (now - t0) / dur), done = Math.round(p * order.length);
+      for (let k = 0; k < done; k++) order[k][0].classList.add("got");
+      count(answered + Math.round(p * missedN));
+      if (p < 1) raf = requestAnimationFrame(step);
+      else cap.textContent = "Every call and message answered, day and night.";
+    };
+    raf = requestAnimationFrame(step);
+  };
+  btns.forEach(function(b){ b.addEventListener("click", function(){ touched = true; clearTimeout(timer); if (+b.dataset.m === 1) withA(2400); else without(); }); });
+  without(false);
+  if (!RM) {
+    const wkObs = new IntersectionObserver(function(es){
+      if (!es[0].isIntersecting || touched) return;
+      wkObs.disconnect(); without();
+      timer = setTimeout(function(){ if (!touched) withA(3200); }, 2800);
+    }, { threshold: 0.6 });
+    wkObs.observe(wk);
+  }
+}
+
+// ---------- Home: what missed calls could cost (three taps, one month in dots) ----------
+const qs = $("qs");
+if (qs) {
+  const K = C.calc, pick = Object.assign({}, K.start), own = { calls: 0, value: 0 };
+  const gbp = function(n){ return "£" + Math.round(n).toLocaleString("en-GB"); };
+  const Q = [
+    ["calls", "About how many calls do you get in a week?", K.calls.map(String), "calls a week"],
+    ["busy", "When you are with a customer, who answers the phone?", K.busy.map(function(b){ return b[0]; })],
+    ["closed", "What happens to calls after you close?", K.closed.map(function(b){ return b[0]; })],
+    ["value", "What does a new customer usually spend with you in a year?", K.value.map(gbp), "£"]
+  ];
+  qs.innerHTML = Q.map(function(q, qi){
+    return '<fieldset class="q"><legend><span class="dm">' + (qi + 1) + "</span>" + esc(q[1]) + '</legend><div class="chips">' +
+      q[2].map(function(c, ci){ return '<button type="button" data-q="' + q[0] + '" data-c="' + ci + '">' + esc(c) + "</button>"; }).join("") + "</div>" +
+      (q[3] ? '<label class="own">Or type your own' + (q[3] === "£" ? '<span class="pre">£</span>' : "") + '<input type="number" inputmode="numeric" min="1" step="1" id="own-' + q[0] + '" data-q="' + q[0] + '" aria-label="' + esc(q[1]) + '">' + (q[3] !== "£" ? '<span class="suf">' + esc(q[3]) + "</span>" : "") + "</label>" : "") +
+      (qi === 2 ? '<p class="hint" id="hint-miss"></p>' : "") + "</fieldset>";
+  }).join("");
+  const draw = function(){
+    $$("button", qs).forEach(function(b){ const q = b.dataset.q; b.setAttribute("aria-pressed", !own[q] && pick[q] === +b.dataset.c); });
+    const calls = own.calls || K.calls[pick.calls], val = own.value || K.value[pick.value];
+    const rate = K.busy[pick.busy][1] + K.closed[pick.closed][1];
+    $("hint-miss").textContent = rate ? "From your answers, we count about 1 in " + Math.round(100 / rate) + " calls as going unanswered." : "";
+    const missed = Math.round(calls * 52 / 12 * rate / 100), fresh = Math.round(missed * K.newShare / 100), capN = Math.min(missed, 300);
+    const nShown = Math.round(capN * K.newShare / 100); let dots = "";
+    for (let k = 0; k < capN; k++) dots += Math.floor((k + 1) * nShown / capN) > Math.floor(k * nShown / capN) ? '<i class="n"></i>' : "<i></i>";
+    $("res").innerHTML = '<p class="r1">In a month, about</p><p class="big"><span class="dm">' + missed + '</span></p><p class="r1">calls go unanswered.</p>' +
+      '<div class="cdots" aria-hidden="true">' + dots + (missed > capN ? "<span>+" + (missed - capN) + "</span>" : "") + "</div>" +
+      '<div class="key"><span><i></i>One missed call</span><span><i class="n"></i>Probably a new customer</span></div>' +
+      '<p class="sum">If 1 in 4 of those callers was a new customer, that is about <b>' + fresh + " new customer" + (fresh === 1 ? "" : "s") + "</b> and up to <b>" + gbp(fresh * val) + "</b> a month that could have come to you.</p>" +
+      '<p class="mut small" style="margin-top:14px">A rough estimate from your answers, not a forecast or a promise.</p>';
+  };
+  qs.addEventListener("click", function(e){ const b = e.target.closest("button"); if (!b) return; const q = b.dataset.q; pick[q] = +b.dataset.c; if (q in own) { own[q] = 0; $("own-" + q).value = ""; } draw(); });
+  qs.addEventListener("input", function(e){ const q = e.target.dataset.q; if (!q) return; const n = Math.max(0, Math.min(q === "calls" ? 5000 : 1000000, Math.round(+e.target.value || 0))); own[q] = n; draw(); });
+  draw();
+}
+
 // ---------- Who does the work: a person made of dots directs the five services ----------
 const stage = $("stage");
 if (stage) {
@@ -460,7 +608,7 @@ function runDemo(box, D){
 function priceBlock(s, idx){
   return C.sizes.map(function(z, i){
     const amt = s.month ? s.month[i] : s.setup[i];
-    return '<div class="' + (i === idx ? "on" : "") + '"><h3>' + esc(z.name) + '</h3><p class="mut small" style="margin-top:4px">' + esc(z.desc) + '</p><span class="amt">' + esc(amt) + '</span><span class="u">' + (s.month ? "a month" : "one-off project") + '</span><p class="set">' + (s.month ? "Setup " + esc(s.setup[i]) + ", one-off" : "Words, design and build included") + "</p></div>";
+    return '<div class="' + (i === idx ? "on" : "") + '"><h3>' + esc(z.name) + '</h3><p class="mut small" style="margin-top:4px">' + esc(z.desc) + '</p><p class="amt">' + money(amt) + '<span class="per">' + (s.month ? "a month" : "one-off") + '</span></p><p class="set"><i></i>' + (s.month ? esc(s.setup[i]) + " setup, one-off" : "Words, design and build included") + "</p></div>";
   }).join("");
 }
 
@@ -485,13 +633,13 @@ if (sm && SID) {
 const pt = $("ptable");
 if (pt) {
   pt.innerHTML = "<thead><tr><th>Service</th>" + C.sizes.map(function(z){ return "<th>" + esc(z.name) + '<span class="mut small" style="display:block;font-weight:400">' + esc(z.desc) + "</span></th>"; }).join("") + "</tr></thead><tbody>" +
-    C.services.map(function(s){ return '<tr><th scope="row"><a href="' + link(s) + '" style="' + svcDot(s) + '"><i></i>' + esc(s.name) + '</a><p class="note">' + esc(s.note) + "</p></th>" + C.sizes.map(function(z, i){ return '<td data-l="' + esc(z.name) + '"><span class="amt">' + esc(s.month ? s.month[i] : s.setup[i]) + "</span><small>" + (s.month ? "a month, plus " + esc(s.setup[i]) + " setup" : "one-off project") + "</small></td>"; }).join("") + "</tr>"; }).join("") + "</tbody>";
+    C.services.map(function(s){ return '<tr><th scope="row"><a href="' + link(s) + '" style="' + svcDot(s) + '"><i></i>' + esc(s.name) + '</a><p class="note">' + esc(s.note) + "</p></th>" + C.sizes.map(function(z, i){ return '<td data-l="' + esc(z.name) + '"><span class="amt">' + money(s.month ? s.month[i] : s.setup[i]) + "</span><small>" + (s.month ? "a month, plus " + esc(s.setup[i]) + " setup" : "one-off project") + "</small></td>"; }).join("") + "</tr>"; }).join("") + "</tbody>";
   $("pnote").textContent = C.pricingNote;
 }
 
 // ---------- Founder details from CONFIG ----------
 $$("[data-c]").forEach(function(el){ const v = { founder: C.founder, email: C.email, phone: C.phone }[el.dataset.c]; if (v) el.textContent = v; });
-$$("[data-photo]").forEach(function(img){ img.src = ROOT + "assets/" + C.founderPhoto; img.alt = C.founder + ", founder of " + C.brand; });
+$$("[data-photo]").forEach(function(img){ if (!C.founderPhoto) { img.remove(); return; } img.src = ROOT + "assets/" + C.founderPhoto; img.alt = C.founder + ", founder of " + C.brand; });
 
 // ---------- Booking page: Cal.com calendar embedded on the page ----------
 const ce = $("calembed");
