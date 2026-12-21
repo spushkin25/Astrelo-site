@@ -105,6 +105,8 @@ const $ = function(id){ return document.getElementById(id); };
 const $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const FINE = matchMedia("(pointer: fine)").matches;
+// Canvas resolution: 2x on computers, 1.5x on phones (four times fewer pixels to paint than a 3x phone screen, dots look the same).
+const DPR = function(){ return Math.min(devicePixelRatio || 1, FINE ? 2 : 1.5); };
 const esc = function(s){ return String(s).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 const svc = function(id){ return C.services.filter(function(s){ return s.id === id; })[0]; };
 const ease = function(x){ return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
@@ -192,14 +194,20 @@ function canvasScene(cv, opts){
   const g = cv.getContext("2d");
   const st = { cv: cv, g: g, W: 0, H: 0, seen: false, born: 0, vis: false, raf: 0 };
   function size(){
-    const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(), d = DPR();
     if (!r.width) return;
     st.W = r.width; st.H = r.height; cv.width = Math.round(st.W * d); cv.height = Math.round(st.H * d);
     g.setTransform(d, 0, 0, d, 0, 0);
     if (opts.build) opts.build(st);
     opts.draw(st, performance.now());
   }
-  function loop(now){ opts.draw(st, now); st.raf = st.vis && !RM ? requestAnimationFrame(loop) : 0; }
+  // Phones draw every other frame; a scene that returns false from draw() has settled and stops until woken.
+  function loop(now){
+    if (!FINE && (st.skip = !st.skip)) { st.raf = st.vis && !RM ? requestAnimationFrame(loop) : 0; return; }
+    const busy = opts.draw(st, now);
+    st.raf = st.vis && !RM && busy !== false ? requestAnimationFrame(loop) : 0;
+  }
+  st.wake = function(){ if (st.vis && !st.raf && !RM) st.raf = requestAnimationFrame(loop); };
   new ResizeObserver(size).observe(cv);
   new IntersectionObserver(function(es){
     st.vis = es[0].isIntersecting;
@@ -246,12 +254,14 @@ if (hg) {
         g.fillStyle = ink; g.textAlign = right ? "right" : "left";
         g.fillText(s.word, q[0] + (right ? -16 : 12), q[1] + (right ? -18 : 28));
       });
-      if (last && last[2] > 0.9) {
+      const done = p >= 1 && now - st.born > 10200;   // settle after three pulses
+      if (last && last[2] > 0.9 && !done) {
         const pulse = RM ? 0.4 : (now % 2400) / 2400, col = colour(hg, "visibility");
         g.strokeStyle = col; g.lineWidth = 1.5; g.globalAlpha = (1 - pulse) * 0.7;
         g.beginPath(); g.arc(last[0], last[1], 7 + pulse * 24, 0, 6.283); g.stroke();
       }
       g.globalAlpha = 1;
+      return !done;
     }
   });
 }
@@ -269,7 +279,7 @@ if (rise) {
   let W = 0, H = 0, biz = [], me = [], streams = [], prog = RM ? 1 : 0, shown = 0, raf = 0, active = false, topLim = 0;
   function disc(n){ const pts = []; for (let r = 0; r <= n; r++) { const c = r === 0 ? 1 : Math.round(r * 6.3); for (let k = 0; k < c; k++) { const a = k / c * 6.283 + r * 0.6; pts.push([Math.cos(a) * r / n, Math.sin(a) * r / n]); } } return pts; }
   function build(){
-    const rc = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    const rc = cv.getBoundingClientRect(), d = DPR();
     W = rc.width; H = rc.height; if (!W) return;
     cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0);
     const n = W < 700 ? 5 : 7, mid = Math.floor(n / 2), pts = disc(W < 700 ? 5 : 6);
@@ -347,7 +357,10 @@ if (rise) {
     if (stage !== shown || !caps[stage].classList.contains("on")) { caps.forEach(function(c, i){ c.classList.toggle("on", i === stage || RM); }); shown = stage; }
     legLis.forEach(function(li, i){ li.classList.toggle("on", RM || p > 0.2 + i * 0.11); });
   }
-  function loop(now){ prog = progress(); draw(now); raf = active ? requestAnimationFrame(loop) : 0; }
+  let flip = false;
+  // Phones redraw only while the scroll position changes or a service stream is still flowing in.
+  const flowing = function(){ return prog > 0.12 && prog < 0.12 + (C.services.length - 1) * 0.11 + 0.16; };
+  function loop(now){ const np = progress(); if (FINE || np !== prog || (flowing() && (flip = !flip))) { prog = np; draw(now); } raf = active ? requestAnimationFrame(loop) : 0; }
   new ResizeObserver(build).observe(cv);
   if (!RM) new IntersectionObserver(function(es){ active = es[0].isIntersecting; if (active && !raf) raf = requestAnimationFrame(loop); }).observe(rise);
 }
@@ -740,9 +753,10 @@ if (wm) {
         g.globalAlpha = e; g.fillStyle = p.a ? acc : ink; dot(g, x, y, rad);
       });
       g.globalAlpha = 1;
+      return !(t >= 1 && mx < -900);
     }
   });
-  if (FINE && !RM) { wm.parentNode.addEventListener("pointermove", function(e){ const r = wm.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; }); wm.parentNode.addEventListener("pointerleave", function(){ mx = my = -999; }); }
+  if (FINE && !RM) { wm.parentNode.addEventListener("pointermove", function(e){ const r = wm.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; st.wake(); }); wm.parentNode.addEventListener("pointerleave", function(){ mx = my = -999; st.wake(); }); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(st.rebuild);
 }
 })();
