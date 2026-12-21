@@ -91,11 +91,14 @@ const svc = function(id){ return C.services.filter(function(s){ return s.id === 
 const ease = function(x){ return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 const clamp = function(x){ return Math.max(0, Math.min(1, x)); };
 const link = function(s){ return ROOT + "services/" + s.file; };
-const colour = function(el, id){ return getComputedStyle(el).getPropertyValue("--" + id).trim(); };
+// Colours are fixed per section, so read them once per element and reuse them every frame.
+const CSSC = new WeakMap();
+const css = function(el, name){ let m = CSSC.get(el); if (!m) { m = {}; CSSC.set(el, m); } if (!(name in m)) { const cs = getComputedStyle(el); m[name] = name === "color" ? cs.color : cs.getPropertyValue(name).trim(); } return m[name]; };
+const colour = function(el, id){ return css(el, "--" + id); };
 const from = function(s){ const v = s.month ? s.month[0] : s.setup[0]; return (/^from/.test(v) ? v.replace("from", "From") : "From " + v) + (s.month ? " a month" : ""); };
 const svcDot = function(s){ return "--sc:var(--" + s.id + ")"; };
 const PAGE = B.dataset.page, SID = B.dataset.service;
-if (SID) B.style.setProperty("--c", "var(--" + SID + ")");
+if (SID) { const st = document.createElement("style"); st.textContent = "body,[data-tone]{--c:var(--" + SID + ")}"; document.head.appendChild(st); }
 
 // ---------- Shared header ----------
 const LOGO = '<svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="2" cy="17" r="1.5" style="--i:0;--dx:3px;--dy:-5px"/><circle cx="5.4" cy="16.2" r="1.55" style="--i:1;--dx:-3px;--dy:3px"/><circle cx="8.9" cy="15" r="1.6" style="--i:2;--dx:4px;--dy:2px"/><circle cx="12.3" cy="13.4" r="1.65" style="--i:3;--dx:-2px;--dy:-6px"/><circle cx="15.7" cy="11.4" r="1.7" style="--i:4;--dx:3px;--dy:5px"/><circle cx="19.1" cy="9" r="1.75" style="--i:5;--dx:-4px;--dy:-2px"/><circle cx="22.6" cy="6.2" r="1.8" style="--i:6;--dx:2px;--dy:6px"/><circle class="a" cx="26" cy="3" r="2.2" style="--i:7;--dx:-3px;--dy:-4px"/><circle class="rg" cx="26" cy="3" r="2.2"/></svg>';
@@ -118,6 +121,7 @@ if (hd) {
   document.addEventListener("click", function(e){ if (!dd.contains(e.target)) setDD(false); });
   document.addEventListener("keydown", function(e){ if (e.key === "Escape") { setDD(false); closeM(); } });
   const mnav = $("mnav"), burger = hd.querySelector(".burger");
+  B.appendChild(mnav);
   const closeM = function(){ mnav.classList.remove("open"); burger.setAttribute("aria-expanded", "false"); document.documentElement.style.overflow = ""; };
   burger.addEventListener("click", function(){ mnav.classList.add("open"); burger.setAttribute("aria-expanded", "true"); document.documentElement.style.overflow = "hidden"; $("mclose").focus(); });
   $("mclose").addEventListener("click", function(){ closeM(); burger.focus(); });
@@ -126,7 +130,7 @@ if (hd) {
   addEventListener("scroll", function(){
     const y = scrollY;
     hd.classList.toggle("solid", y > 30);
-    hd.classList.toggle("hide", y > lastY && y > 500 && !dd.classList.contains("open"));
+    if (FINE) hd.classList.toggle("hide", y > lastY && y > 500 && !dd.classList.contains("open"));
     lastY = y;
   }, { passive: true });
 }
@@ -150,12 +154,12 @@ if (ft) {
     '<div class="ft-base"><span>© ' + new Date().getFullYear() + " " + esc(C.company) + "</span><span>Prices exclude VAT.</span></div></div>";
 }
 
-// ---------- Background changes from white to black as sections pass the middle of the screen ----------
+// ---------- Header matches the section underneath it ----------
 function setTone(){
-  const mid = innerHeight * 0.5, toned = $$("[data-tone]");
+  const mid = 40, toned = $$("[data-tone]");
   let tone = "light";
   for (let i = 0; i < toned.length; i++) { const r = toned[i].getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) { tone = toned[i].dataset.tone; break; } }
-  B.classList.toggle("dark", tone === "dark");
+  if (B.classList.contains("dark") !== (tone === "dark")) B.classList.toggle("dark", tone === "dark");
 }
 let toneTick = false;
 addEventListener("scroll", function(){ if (!toneTick) { toneTick = true; requestAnimationFrame(function(){ setTone(); toneTick = false; }); } }, { passive: true });
@@ -184,7 +188,6 @@ function canvasScene(cv, opts){
   }, { threshold: opts.threshold || 0.15 }).observe(cv);
   st.redraw = function(){ opts.draw(st, performance.now()); };
   st.rebuild = size;
-  const mo = new MutationObserver(st.redraw); mo.observe(B, { attributes: true, attributeFilter: ["class"] });
   return st;
 }
 function dot(g, x, y, r){ g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); }
@@ -202,7 +205,7 @@ if (hg) {
     },
     draw: function(st, now){
       const g = st.g, W = st.W, H = st.H; if (!W) return;
-      const ink = getComputedStyle(hg).color;
+      const ink = css(hg, "color");
       const p = RM ? 1 : (st.seen ? clamp((now - st.born) / 3000) : 0);
       g.clearRect(0, 0, W, H);
       g.fillStyle = ink;
@@ -217,13 +220,13 @@ if (hg) {
       g.font = "500 " + (W < 600 ? 12 : 15) + "px 'Schibsted Grotesk', system-ui, sans-serif";
       LAB.forEach(function(l){
         const a = clamp((p * 1.5 - l[1] * 0.5 - 0.7) * 4); if (a <= 0) return;
-        const s = svc(l[0]), q = target(l[1], W, H), col = colour(B, l[0]), right = l[1] > 0.9;
+        const s = svc(l[0]), q = target(l[1], W, H), col = colour(hg, l[0]), right = l[1] > 0.9;
         g.globalAlpha = a; g.fillStyle = col; dot(g, q[0], q[1], W < 600 ? 4.5 : 6);
         g.fillStyle = ink; g.textAlign = right ? "right" : "left";
         g.fillText(s.word, q[0] + (right ? -16 : 12), q[1] + (right ? -18 : 28));
       });
       if (last && last[2] > 0.9) {
-        const pulse = RM ? 0.4 : (now % 2400) / 2400, col = colour(B, "visibility");
+        const pulse = RM ? 0.4 : (now % 2400) / 2400, col = colour(hg, "visibility");
         g.strokeStyle = col; g.lineWidth = 1.5; g.globalAlpha = (1 - pulse) * 0.7;
         g.beginPath(); g.arc(last[0], last[1], 7 + pulse * 24, 0, 6.283); g.stroke();
       }
@@ -242,7 +245,7 @@ if (rise) {
   const cv = $("risecv"), g = cv.getContext("2d"), caps = $$(".cap p", rise), leg = $("legend");
   leg.innerHTML = C.services.map(function(s){ return '<li style="' + svcDot(s) + '"><i></i>' + esc(s.short) + "</li>"; }).join("");
   const legLis = $$("li", leg);
-  let W = 0, H = 0, biz = [], me = [], streams = [], prog = RM ? 1 : 0, shown = 0, raf = 0, active = false;
+  let W = 0, H = 0, biz = [], me = [], streams = [], prog = RM ? 1 : 0, shown = 0, raf = 0, active = false, topLim = 0;
   function disc(n){ const pts = []; for (let r = 0; r <= n; r++) { const c = r === 0 ? 1 : Math.round(r * 6.3); for (let k = 0; k < c; k++) { const a = k / c * 6.283 + r * 0.6; pts.push([Math.cos(a) * r / n, Math.sin(a) * r / n]); } } return pts; }
   function build(){
     const rc = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
@@ -250,12 +253,20 @@ if (rise) {
     cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0);
     const n = W < 700 ? 5 : 7, mid = Math.floor(n / 2), pts = disc(W < 700 ? 5 : 6);
     biz = [];
-    for (let i = 0; i < n; i++) biz.push({ x: (0.5 + (i - mid) * (W < 700 ? 0.19 : 0.12)) * W, me: i === mid, ph: Math.random() * 6.28 });
+    for (let i = 0; i < n; i++) biz.push({ x: (0.5 + (i - mid) * (W < 700 ? 0.19 : 0.12)) * W, me: i === (W < 700 ? mid : mid + 1), ph: Math.random() * 6.28 });
     me = pts.map(function(p, i){ return { p: p, s: i % 5, ph: Math.random() * 6.28 }; });
     biz.pts = pts;
     streams = C.services.map(function(s, i){
       const sx = (i / (C.services.length - 1)) * W * 0.9 + W * 0.05;
       return { id: s.id, sx: sx, parts: Array.from({ length: 14 }, function(){ return { o: Math.random(), j: (Math.random() - 0.5) * 30 }; }) };
+    });
+    // Lowest point of any heading or legend text above "You", so the rising dots never cover the words.
+    const R0 = Math.min(W / (W < 700 ? 12 : 20), H / 12) * 1.45, cx = rc.left + biz.filter(function(b){ return b.me; })[0].x;
+    topLim = 0;
+    [rise.querySelector("h2"), leg].forEach(function(el){
+      const rg = document.createRange(); rg.selectNodeContents(el);
+      const r = rg.getBoundingClientRect();
+      if (r.right > cx - R0 - 24 && r.left < cx + R0 + 24) topLim = Math.max(topLim, r.bottom - rc.top);
     });
     draw(performance.now());
   }
@@ -265,36 +276,40 @@ if (rise) {
   }
   function draw(now){
     if (!W) return;
-    const ink = getComputedStyle(cv).color, mut = getComputedStyle(B).getPropertyValue("--mut").trim();
+    const ink = css(cv, "color"), mut = css(cv, "--mut");
     const p = prog, R = Math.min(W / (W < 700 ? 12 : 20), H / 12), base = H * (W < 700 ? 0.6 : 0.64);
     const lift = ease(clamp((p - 0.18) / 0.62)), grow = 1 + 0.45 * lift;
     g.clearRect(0, 0, W, H);
     // the level everyone shares
-    g.fillStyle = mut; g.globalAlpha = 0.5;
-    for (let x = 0; x < W; x += 9) dot(g, x, base + R + 18, 0.9);
+    g.fillStyle = mut; g.globalAlpha = 0.5; g.beginPath();
+    for (let x = 0; x < W; x += 9) { g.moveTo(x + 0.9, base + R + 18); g.arc(x, base + R + 18, 0.9, 0, 6.283); }
+    g.fill();
     // competitors
+    g.fillStyle = mut; g.globalAlpha = 0.55 - 0.25 * lift; g.beginPath();
+    const cr = Math.max(1.2, R * 0.07);
     biz.forEach(function(b){
       if (b.me) return;
       const bob = RM ? 0 : Math.sin(now * 0.0008 + b.ph) * 2;
-      g.fillStyle = mut; g.globalAlpha = 0.55 - 0.25 * lift;
-      biz.pts.forEach(function(q){ dot(g, b.x + q[0] * R, base + q[1] * R + bob, Math.max(1.2, R * 0.07)); });
+      biz.pts.forEach(function(q){ const x = b.x + q[0] * R, y = base + q[1] * R + bob; g.moveTo(x + cr, y); g.arc(x, y, cr, 0, 6.283); });
     });
+    g.fill();
     // you
     const m = biz.filter(function(b){ return b.me; })[0];
-    const my = base - lift * H * (W < 700 ? 0.14 : 0.3), mr = R * grow;
+    const maxLift = Math.max(0, Math.min(H * (W < 700 ? 0.14 : 0.3), base - R * 1.45 - 44 - topLim));
+    const my = base - lift * maxLift, mr = R * grow;
     // trail under you
     if (lift > 0.02) { g.fillStyle = mut; for (let y = my + mr + 10; y < base + R; y += 10) { g.globalAlpha = 0.45 * lift; dot(g, m.x, y, 1); } }
     me.forEach(function(d){
       const s = C.services[d.s], got = clamp((p - 0.2 - d.s * 0.11) / 0.08);
       const wob = RM ? 0 : Math.sin(now * 0.0012 + d.ph) * 0.8;
-      g.fillStyle = got > 0.5 ? colour(B, s.id) : ink; g.globalAlpha = 0.65 + 0.35 * got;
+      g.fillStyle = got > 0.5 ? colour(cv, s.id) : ink; g.globalAlpha = 0.65 + 0.35 * got;
       dot(g, m.x + d.p[0] * mr + wob, my + d.p[1] * mr, Math.max(1.3, mr * 0.075));
     });
     // service streams flowing into you
     streams.forEach(function(s, i){
       const win = clamp((p - 0.12 - i * 0.11) / 0.16);
       if (win <= 0 || win >= 1) return;
-      g.fillStyle = colour(B, s.id);
+      g.fillStyle = colour(cv, s.id);
       s.parts.forEach(function(q){
         const k = (q.o + (RM ? 0 : now * 0.0006)) % 1;
         const x = s.sx + (m.x - s.sx) * k + q.j * (1 - k), y = -10 + (my - -10) * k;
@@ -313,7 +328,6 @@ if (rise) {
   }
   function loop(now){ prog = progress(); draw(now); raf = active ? requestAnimationFrame(loop) : 0; }
   new ResizeObserver(build).observe(cv);
-  new MutationObserver(function(){ draw(performance.now()); }).observe(B, { attributes: true, attributeFilter: ["class"] });
   if (!RM) new IntersectionObserver(function(es){ active = es[0].isIntersecting; if (active && !raf) raf = requestAnimationFrame(loop); }).observe(rise);
 }
 
@@ -337,7 +351,7 @@ if (stage) {
     build: function(){ D = pts.map(function(p){ const a = Math.random() * 6.283, r = 0.18 + Math.random() * 0.24; return { x: p[0], y: p[1], al: p[2], sx: 0.5 + r * Math.cos(a), sy: 0.5 + r * Math.sin(a), d: Math.random(), ph: Math.random() * 6.28 }; }); },
     draw: function(st, now){
       const g = st.g, s = st.W; if (!s) return;
-      const ink = getComputedStyle(cv).color;
+      const ink = css(cv, "color");
       g.clearRect(0, 0, s, s); g.fillStyle = ink;
       const rot = RM ? 0 : now * 0.00004; g.globalAlpha = 0.2;
       for (let i = 0; i < 96; i++) { const a = i / 96 * 6.283 + rot; dot(g, (0.5 + 0.4 * Math.cos(a)) * s, (0.5 + 0.4 * Math.sin(a)) * s, 1.1); }
@@ -347,7 +361,7 @@ if (stage) {
       D.forEach(function(d){ const e = ease(clamp((t - d.d * 0.4) / 0.6)), wob = RM ? 0 : (1 - e) * 6 + 0.5; g.globalAlpha = (0.2 + 0.8 * e) * d.al; dot(g, (d.sx + (d.x - d.sx) * e) * s + Math.sin(now * 0.0011 + d.ph) * wob, (d.sy + (d.y - d.sy) * e) * s + Math.cos(now * 0.0009 + d.ph) * wob, s * 0.0032 + 0.2); });
       if (!RM && t >= 1 && now > next) { flies.push({ id: C.services[Math.floor(Math.random() * 5)].id, t0: now }); next = now + 1600; }
       flies = flies.filter(function(f){
-        const k = clamp((now - f.t0) / 1300), p = P[f.id]; g.fillStyle = colour(B, f.id);
+        const k = clamp((now - f.t0) / 1300), p = P[f.id]; g.fillStyle = colour(cv, f.id);
         for (let j = 0; j < 4; j++) { const e = Math.max(0, ease(k) - j * 0.035), mm = 0.34 + 0.52 * e; g.globalAlpha = 0.9 - j * 0.22; dot(g, (CX + (p[0] - CX) * mm) * s, (CY + (p[1] - CY) * mm) * s, 2.6 - j * 0.45); }
         if (k >= 1 && !f.hit) { f.hit = true; nodes[f.id].classList.add("on"); setTimeout(function(){ nodes[f.id].classList.remove("on"); }, 1400); }
         return k < 1;
@@ -389,7 +403,7 @@ function shapeScene(cv, id){
     },
     draw: function(st, now){
       const g = st.g, s = st.W; if (!s) return;
-      const ink = getComputedStyle(cv).color, col = colour(B, id), t = RM ? 1 : (st.seen ? clamp((now - st.born) / 2400) : 0);
+      const ink = css(cv, "color"), col = colour(cv, id), t = RM ? 1 : (st.seen ? clamp((now - st.born) / 2400) : 0);
       g.clearRect(0, 0, s, s);
       D.forEach(function(d){
         const e = ease(clamp((t - d.d * 0.45) / 0.55)), wob = RM ? 0 : (1 - e) * 8 + 0.4;
@@ -569,7 +583,7 @@ if (wm) {
     },
     draw: function(st, now){
       const g = st.g; if (!st.W) return;
-      const ink = getComputedStyle(wm).color, acc = getComputedStyle(B).getPropertyValue("--c").trim() || colour(B, "visibility");
+      const ink = css(wm, "color"), acc = css(wm, "--c") || colour(wm, "visibility");
       const t = RM ? 1 : (st.seen ? clamp((now - st.born) / 2400) : 0);
       g.clearRect(0, 0, st.W, st.H);
       P.forEach(function(p){
