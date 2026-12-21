@@ -490,7 +490,7 @@ if (ce && C.bookingUrl) {
   const cfg = { layout: "month_view", theme: "dark" };
   if (want) cfg.notes = "Interested in " + want.name + ". ";
   Cal.ns.consult("inline", { elementOrSelector: "#calembed", calLink: calLink, config: cfg });
-  Cal.ns.consult("ui", { theme: "dark", hideEventTypeDetails: false, layout: "month_view" });
+  Cal.ns.consult("ui", { theme: "dark", hideEventTypeDetails: true, layout: "month_view" });
 }
 
 // ---------- See it on your business (booking page) ----------
