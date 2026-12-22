@@ -230,6 +230,15 @@ h3{font-size:clamp(1.45rem,2.3vw,2rem);letter-spacing:-.025em;line-height:1.1}
 .demo-steps li.on{color:var(--fg)}
 .demo-steps li.on::before{background:var(--c);border-color:var(--c)}
 .demo-note{font-size:.85rem;color:var(--mut);margin-top:18px}
+.live{margin-top:clamp(56px,7vw,96px);padding:clamp(28px,4vw,52px);background:var(--soft);border-radius:28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px clamp(28px,5vw,72px);align-items:center}
+.live h3{font-size:clamp(1.6rem,2.8vw,2.3rem);line-height:1.1;letter-spacing:-.03em;margin:0 0 14px}
+.live p{color:var(--mut);max-width:52ch}
+.live .btn[hidden],.live-time[hidden]{display:none}
+.live.on #live-btn{background:var(--c);border-color:var(--c);color:var(--white)}
+.live-time{font-weight:600;font-variant-numeric:tabular-nums}
+.live .live-msg{margin-top:14px;min-height:1.55em;color:var(--fg)}
+.live .demo-note{grid-column:1/-1;margin:0;max-width:90ch}
+@media(max-width:900px){.live{grid-template-columns:1fr}}
 @media(max-width:900px){.demo{grid-template-columns:1fr}.phone{max-width:400px;width:100%;margin:0 auto}.scr{height:500px}}
 
 /* pricing */

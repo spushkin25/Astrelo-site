@@ -49,7 +49,14 @@ var CONFIG = {
       fit: "Owners who miss calls during appointments, service or after hours.",
       steps: [["We learn how you take calls", "Hours, services, the prices you are happy to quote, booking rules and who takes over."], ["We build and test it", "About 20 scripted test calls, including awkward ones, before anything goes live."], ["You switch it on", "Forward missed or after-hours calls to it, or use a new number."], ["We keep tuning it", "We read the calls, fix answers and send you a short monthly report."]],
       faq: [["Will callers know it is automated?", "Yes. It says so at the start of every call, and callers can ask for you at any time."], ["What happens with calls it cannot handle?", "It takes a message and passes it to you straight away, or transfers the call if you prefer."], ["Does it work with my booking system?", "Often, yes. We check on the first call and connect to tools such as OpenTable, SevenRooms or Fresha where they allow it."]],
-      demo: "phone" },
+      demo: "phone",
+      // Live voice demo (Retell). The public key works only on astrelo.co.uk and is meant to be visible.
+      // Set on: false to hide the demo, for example when the trial credit runs out.
+      live: { on: true, key: "public_key_897365406cffe257441df", agent: "agent_7f89880aa2380e57c8177ecd63", maxSeconds: 180,
+        title: "Now try it yourself.",
+        text: "Call Halden Kitchen, our made-up restaurant, from your browser. Ask for a table, check the opening hours or try to catch it out.",
+        start: "Talk to the demo",
+        note: "A demonstration with an automated assistant. The restaurant is fictional and no table is booked. Uses your microphone, for up to 3 minutes. We do not keep a recording or transcript, but please do not share personal details." } },
     { id: "chat", name: "Chat Assistant + CRM", short: "Chat Assistant", word: "Enquiries", file: "chat.html",
       line: "Website and WhatsApp enquiries answered in seconds, all in one pipeline.",
       month: ["£225", "£295", "£495"], setup: ["£650", "£950", "£1,395"],
@@ -618,6 +625,73 @@ function runDemo(box, D){
   return play;
 }
 
+// ---------- Live voice demo ----------
+function liveBlock(L){
+  if (!L || !L.on) return "";
+  return '<div class="wrap"><div class="live" id="live"><div><h3>' + esc(L.title) + "</h3><p>" + esc(L.text) + '</p></div><div class="live-go"><div class="row"><button class="btn" type="button" id="live-btn">' + esc(L.start) + '</button><button class="btn line" type="button" id="live-mute" aria-pressed="false" hidden>Mute</button><span class="live-time" id="live-time" hidden></span></div><p class="live-msg" id="live-msg" role="status"></p></div><p class="demo-note">' + esc(L.note) + ' <a href="' + C.privacyUrl + '">Privacy notice</a></p></div></div>';
+}
+function runLive(L){
+  const box = $("live"), btn = $("live-btn"), mute = $("live-mute"), time = $("live-time"), msg = $("live-msg");
+  let sdk = null, call = null, state = "idle", tick = 0, t0 = 0, muted = false;
+  // The call software is hosted on this site and loaded only when the visitor asks for a call.
+  const load = function(){
+    if (!sdk) sdk = new Promise(function(ok, no){
+      const el = document.createElement("script"); el.src = ROOT + "assets/retell-client-3.0.5.js";
+      el.onload = function(){ ok(window.RetellSDK); }; el.onerror = function(){ sdk = null; el.remove(); no(new Error("load")); };
+      document.head.appendChild(el);
+    });
+    return sdk;
+  };
+  const clock = function(n){ return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); };
+  const set = function(st, text){
+    state = st; msg.textContent = text || ""; box.classList.toggle("on", st === "live");
+    btn.textContent = st === "live" ? "End call" : st === "connecting" ? "Cancel" : st === "idle" ? L.start : "Call again";
+    mute.hidden = time.hidden = st !== "live";
+  };
+  const finish = function(text){
+    if (state !== "live" && state !== "connecting") return;
+    clearInterval(tick); const c = call; call = null; set("done", text);
+    if (c) Promise.resolve(c.end()).catch(function(){});
+  };
+  const fail = function(e){
+    const t = ((e && e.name) || "") + " " + ((e && e.message) || "");
+    finish(/NotAllowed|Permission|denied/i.test(t) ? "Your browser blocked the microphone. Allow it for this site, then try again."
+      : /NotFound|device/i.test(t) ? "We could not find a microphone on this device."
+      : "The live demo is not available right now. The example above shows how a call goes.");
+  };
+  const live = function(){
+    if (state !== "connecting") return;
+    set("live", "You are connected. The assistant speaks first."); muted = false; mute.textContent = "Mute"; mute.setAttribute("aria-pressed", "false");
+    t0 = Date.now(); time.textContent = clock(0);
+    tick = setInterval(function(){
+      const n = Math.floor((Date.now() - t0) / 1000); time.textContent = clock(n);
+      if (n >= L.maxSeconds) finish("That is the 3-minute limit for the demo. Thank you for calling.");
+    }, 500);
+  };
+  btn.addEventListener("click", function(){
+    if (state === "live") return finish("Call ended. Thank you for trying it.");
+    if (state === "connecting") return finish("Call cancelled.");
+    if (!navigator.mediaDevices || !window.RTCPeerConnection) { msg.textContent = "This browser does not support calls. Please try a current version of Chrome, Safari, Edge or Firefox."; return; }
+    set("connecting", "Connecting. Your browser may ask to use the microphone.");
+    load().then(function(R){
+      if (state !== "connecting" || call) return;
+      let mine = null;
+      const own = function(f){ return function(x){ if (!mine || mine === call) f(x); }; };
+      mine = call = new R.RetellClient({ key: L.key }).createWebCall({ agent_id: L.agent, hooks: {
+        onStatus: own(function(st){ if (st === "live") live(); }),
+        onEnd: own(function(){ finish("Call ended. Thank you for trying it."); }),
+        onError: own(fail)
+      } });
+      if (mine.ready && mine.ready.catch) mine.ready.catch(function(){});
+    }).catch(fail);
+  });
+  mute.addEventListener("click", function(){
+    if (!call) return; muted = !muted; muted ? call.mute() : call.unmute();
+    mute.textContent = muted ? "Unmute" : "Mute"; mute.setAttribute("aria-pressed", String(muted));
+  });
+  addEventListener("pagehide", function(){ finish(""); });
+}
+
 function priceBlock(s, idx){
   return C.sizes.map(function(z, i){
     const amt = s.month ? s.month[i] : s.setup[i];
@@ -632,7 +706,7 @@ if (sm && SID) {
   sm.innerHTML =
     '<section class="sec s-hero" data-tone="light"><div class="wrap s-grid"><div><span class="s-name"><i></i>' + esc(s.name) + "</span><h1>" + esc(s.headline) + '</h1><p class="lede">' + esc(s.intro) + '</p><p class="s-price"><b>' + esc(from(s)) + "</b>" + (s.month ? ", plus a one-off setup" : "") + '</p><div class="row" style="margin-top:34px"><a class="btn" href="' + ROOT + 'book.html?service=' + s.id + '">Book a consultation</a><a class="txt" href="#prices">See prices by size</a></div></div><div class="scene"><canvas id="scv" role="img" aria-label="Animated dots forming the ' + esc(s.short) + ' symbol"></canvas></div></div></section>' +
     '<section class="sec" data-tone="dark"><div class="wrap inc"><div><h2>What you get</h2><div class="fit"><b>Made for</b>' + esc(s.fit) + "</div></div><ul>" + s.includes.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div></section>" +
-    (D ? '<section class="sec" data-tone="light"><div class="wrap demo"><div class="phone"><div class="scr"><div class="top"><b>' + esc(D.name) + "</b><span>" + esc(D.meta) + '</span></div><div class="msgs" aria-live="polite"></div></div></div><div><h2>' + esc(D.title) + '</h2><p class="lede" style="margin-top:22px">' + esc(D.sub) + '</p><ol class="demo-steps">' + D.steps.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ol><div class="row" style="margin-top:26px"><button class="btn line" type="button" id="replay">Play again</button></div><p class="demo-note">Demo. The business and customer are fictional, not clients.</p></div></div></section>' : "") +
+    (D ? '<section class="sec" data-tone="light"><div class="wrap demo"><div class="phone"><div class="scr"><div class="top"><b>' + esc(D.name) + "</b><span>" + esc(D.meta) + '</span></div><div class="msgs" aria-live="polite"></div></div></div><div><h2>' + esc(D.title) + '</h2><p class="lede" style="margin-top:22px">' + esc(D.sub) + '</p><ol class="demo-steps">' + D.steps.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ol><div class="row" style="margin-top:26px"><button class="btn line" type="button" id="replay">Play again</button></div><p class="demo-note">Demo. The business and customer are fictional, not clients.</p></div></div>' + liveBlock(s.live) + "</section>" : "") +
     '<section class="sec" data-tone="' + (D ? "dark" : "light") + '"><div class="wrap"><h2>How it works</h2><ol class="steps" style="--n:4">' + s.steps.map(function(x){ return "<li><b>" + esc(x[0]) + "</b><span>" + esc(x[1]) + "</span></li>"; }).join("") + "</ol></div></section>" +
     '<section class="sec" id="prices" data-tone="' + (D ? "light" : "dark") + '"><div class="wrap"><div class="svc-head" style="margin-bottom:0"><h2>Priced by the size<br>of your business</h2></div><div class="prices">' + priceBlock(s, -1) + '</div><p class="mut small" style="margin-top:22px;max-width:80ch">' + esc(s.note) + " " + esc(C.pricingNote) + "</p></div></section>" +
     '<section class="sec" data-tone="' + (D ? "light" : "dark") + '" style="padding-top:0"><div class="wrap faq"><h2>Questions</h2><div>' + s.faq.map(function(q){ return "<details><summary>" + esc(q[0]) + "</summary><p>" + esc(q[1]) + "</p></details>"; }).join("") + "</div></div></section>" +
@@ -640,6 +714,7 @@ if (sm && SID) {
   shapeScene($("scv"), s.id);
   setTone();
   if (D) { const play = runDemo(sm.querySelector(".phone"), D); $("replay").addEventListener("click", play); }
+  if (s.live && s.live.on) runLive(s.live);
 }
 
 // ---------- Pricing page ----------
