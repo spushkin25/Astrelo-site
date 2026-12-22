@@ -6,7 +6,7 @@ var CONFIG = {
   email: "hello@astrelo.co.uk",
   phone: "",                             // add a business number when you have one; "" hides it
   company: "Stepan Pushkin trading as Astrelo",
-  area: "Surrey",
+  area: "London and Surrey",             // where clients are, not where Astrelo is based
   privacyUrl: "/privacy.html",
   bookingUrl: "https://cal.com/astrelo/consultation",                        // your Cal.com link; "" hides the button
   checks: { prompts: 10, threshold: 6 },
@@ -176,7 +176,7 @@ const ft = $("ft");
 if (ft) {
   ft.className = "ft";
   ft.dataset.tone = "dark";
-  ft.innerHTML = '<div class="wrap"><div class="ft-grid"><div><a class="logo" href="' + ROOT + 'index.html">' + LOGO + "<span>" + esc(C.brand) + '</span></a><p style="margin-top:16px;max-width:36ch">We build and run the systems that bring local businesses more customers. Based in ' + esc(C.area) + ", working fully remotely.</p></div>" +
+  ft.innerHTML = '<div class="wrap"><div class="ft-grid"><div><a class="logo" href="' + ROOT + 'index.html">' + LOGO + "<span>" + esc(C.brand) + '</span></a><p style="margin-top:16px;max-width:36ch">We build and run the systems that bring local businesses more customers. Working with businesses across ' + esc(C.area) + ", fully remotely.</p></div>" +
     "<div><h4>Services</h4><ul>" + C.services.map(function(s){ return '<li><a href="' + link(s) + '" style="' + svcDot(s) + '"><span class="sd"></span>' + esc(s.short) + "</a></li>"; }).join("") + "</ul></div>" +
     '<div><h4>' + esc(C.brand) + '</h4><ul><li><a href="' + ROOT + 'pricing.html">Pricing</a></li><li><a href="' + ROOT + 'index.html#process">How we work</a></li><li><a href="' + ROOT + 'book.html">Book a consultation</a></li></ul></div>' +
     '<div><h4>Contact</h4><ul><li><a href="mailto:' + esc(C.email) + '">' + esc(C.email) + "</a></li>" + (C.phone ? "<li>" + esc(C.phone) + "</li>" : "") + '<li><a href="' + esc(C.privacyUrl) + '">Privacy notice</a></li></ul></div></div>' +
