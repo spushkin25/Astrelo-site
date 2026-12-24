@@ -136,14 +136,14 @@ const svcMenu = C.services.map(function(s){ return '<li><a href="' + link(s) + '
 const hd = $("hd");
 if (hd) {
   hd.className = "hd";
-  hd.innerHTML = '<div class="wrap nav"><a class="logo" href="' + ROOT + 'index.html" aria-label="' + esc(C.brand) + ' home">' + LOGO + "<span>" + esc(C.brand) + '</span></a>' +
+  hd.innerHTML = '<div class="wrap nav"><a class="logo" href="' + (ROOT || "./") + '" aria-label="' + esc(C.brand) + ' home">' + LOGO + "<span>" + esc(C.brand) + '</span></a>' +
     '<nav aria-label="Main"><ul class="links"><li class="dd"><button type="button" aria-expanded="false" aria-controls="ddm">Services</button><ul class="dd-menu" id="ddm">' + svcMenu + "</ul></li>" +
-    '<li><a href="' + ROOT + 'pricing.html">Pricing</a></li><li><a href="' + ROOT + 'index.html#process">How we work</a></li>' +
+    '<li><a href="' + ROOT + 'pricing.html">Pricing</a></li><li><a href="' + (ROOT || "./") + '#process">How we work</a></li>' +
     '<li><a class="btn" href="' + ROOT + 'book.html">Book a consultation</a></li></ul>' +
     '<button class="burger" type="button" aria-expanded="false" aria-controls="mnav">Menu</button></nav></div>' +
     '<div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu"><div class="top"><span class="logo" style="color:#fff">' + LOGO + "<span>" + esc(C.brand) + '</span></span><button type="button" id="mclose">Close</button></div>' +
     "<ul>" + C.services.map(function(s){ return '<li><a href="' + link(s) + '" style="' + svcDot(s) + '"><i></i>' + esc(s.short) + "</a></li>"; }).join("") +
-    '<li><a href="' + ROOT + 'pricing.html">Pricing</a></li><li><a href="' + ROOT + 'index.html#process">How we work</a></li></ul><a class="btn" href="' + ROOT + 'book.html">Book a consultation</a></div>';
+    '<li><a href="' + ROOT + 'pricing.html">Pricing</a></li><li><a href="' + (ROOT || "./") + '#process">How we work</a></li></ul><a class="btn" href="' + ROOT + 'book.html">Book a consultation</a></div>';
   const dd = hd.querySelector(".dd"), ddb = dd.querySelector("button");
   const setDD = function(o){ dd.classList.toggle("open", o); ddb.setAttribute("aria-expanded", o); };
   ddb.addEventListener("click", function(e){ e.stopPropagation(); setDD(!dd.classList.contains("open")); });
@@ -176,9 +176,9 @@ const ft = $("ft");
 if (ft) {
   ft.className = "ft";
   ft.dataset.tone = "dark";
-  ft.innerHTML = '<div class="wrap"><div class="ft-grid"><div><a class="logo" href="' + ROOT + 'index.html">' + LOGO + "<span>" + esc(C.brand) + '</span></a><p style="margin-top:16px;max-width:36ch">We build and run the systems that bring local businesses more customers. Working with businesses across ' + esc(C.area) + ", fully remotely.</p></div>" +
+  ft.innerHTML = '<div class="wrap"><div class="ft-grid"><div><a class="logo" href="' + (ROOT || "./") + '">' + LOGO + "<span>" + esc(C.brand) + '</span></a><p style="margin-top:16px;max-width:36ch">We build and run the systems that bring local businesses more customers. Working with businesses across ' + esc(C.area) + ", fully remotely.</p></div>" +
     "<div><h4>Services</h4><ul>" + C.services.map(function(s){ return '<li><a href="' + link(s) + '" style="' + svcDot(s) + '"><span class="sd"></span>' + esc(s.short) + "</a></li>"; }).join("") + "</ul></div>" +
-    '<div><h4>' + esc(C.brand) + '</h4><ul><li><a href="' + ROOT + 'pricing.html">Pricing</a></li><li><a href="' + ROOT + 'index.html#process">How we work</a></li><li><a href="' + ROOT + 'book.html">Book a consultation</a></li></ul></div>' +
+    '<div><h4>' + esc(C.brand) + '</h4><ul><li><a href="' + ROOT + 'pricing.html">Pricing</a></li><li><a href="' + (ROOT || "./") + '#process">How we work</a></li><li><a href="' + ROOT + 'book.html">Book a consultation</a></li></ul></div>' +
     '<div><h4>Contact</h4><ul><li><a href="mailto:' + esc(C.email) + '">' + esc(C.email) + "</a></li>" + (C.phone ? "<li>" + esc(C.phone) + "</li>" : "") + '<li><a href="' + esc(C.privacyUrl) + '">Privacy notice</a></li></ul></div></div>' +
     '<div class="wm" aria-hidden="true"><canvas id="wm"></canvas></div>' +
     '<div class="ft-base"><span>© ' + new Date().getFullYear() + " " + esc(C.company) + "</span><span>Prices exclude VAT.</span></div></div>";
